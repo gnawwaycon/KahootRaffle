@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kahoot Raffle Lottery</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0e27;
+      color: #e0e0e0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #ffd700, #ffaa00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #8888aa;
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+
+    /* Sections */
+    section { display: none; }
+    section.active { display: block; }
+
+    /* Upload */
+    .drop-zone {
+      border: 2px dashed #3a3f6a;
+      border-radius: 16px;
+      padding: 4rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: #ffd700;
+      background: rgba(255, 215, 0, 0.05);
+    }
+
+    .drop-zone-icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .drop-zone-text {
+      font-size: 1.1rem;
+      color: #aaa;
+      margin-bottom: 0.5rem;
+    }
+
+    .drop-zone-hint {
+      font-size: 0.8rem;
+      color: #666;
+    }
+
+    .file-input { display: none; }
+
+    /* Players Table */
+    .game-title {
+      text-align: center;
+      font-size: 1.3rem;
+      color: #ffd700;
+      margin-bottom: 1.5rem;
+    }
+
+    .players-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 2rem;
+    }
+
+    .players-table th {
+      background: rgba(255, 215, 0, 0.15);
+      color: #ffd700;
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .players-table td {
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.95rem;
+    }
+
+    .players-table tr:hover td {
+      background: rgba(255, 215, 0, 0.05);
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    .rank-1 { background: #ffd700; color: #0a0e27; }
+    .rank-2 { background: #c0c0c0; color: #0a0e27; }
+    .rank-3 { background: #cd7f32; color: #0a0e27; }
+    .rank-other { background: #2a2f4a; color: #aaa; }
+
+    .odds-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .odds-bar-fill {
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #ffd700, #ffaa00);
+      transition: width 0.5s ease;
+    }
+
+    .odds-pct {
+      font-size: 0.85rem;
+      color: #ffd700;
+      white-space: nowrap;
+      min-width: 50px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .control-group label {
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .control-group select, .control-group input {
+      background: #1a1f3a;
+      border: 1px solid #3a3f6a;
+      color: #e0e0e0;
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.8rem 2rem;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ffd700, #ff8c00);
+      color: #0a0e27;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(255, 215, 0, 0.3);
+    }
+
+    .btn-secondary {
+      background: #1a1f3a;
+      color: #e0e0e0;
+      border: 1px solid #3a3f6a;
+    }
+
+    .btn-secondary:hover {
+      border-color: #ffd700;
+      color: #ffd700;
+    }
+
+    .btn-center {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    /* Draw Animation */
+    .draw-stage {
+      text-align: center;
+      padding: 2rem 0;
+    }
+
+    .draw-position-label {
+      font-size: 1rem;
+      color: #8888aa;
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .draw-spinner-container {
+      position: relative;
+      margin: 2rem auto;
+      width: 100%;
+      max-width: 500px;
+      height: 120px;
+      border: 2px solid #ffd700;
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(255, 215, 0, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .draw-spinner-name {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #e0e0e0;
+      transition: none;
+    }
+
+    .draw-spinner-name.revealed {
+      color: #ffd700;
+      text-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+      animation: revealPulse 0.6s ease;
+    }
+
+    @keyframes revealPulse {
+      0% { transform: scale(1.3); opacity: 0.5; }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Winner Cards */
+    .winner-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-top: 2rem;
+    }
+
+    .winner-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      background: #12163a;
+      border: 1px solid #2a2f5a;
+      border-radius: 12px;
+      transition: all 0.5s;
+    }
+
+    .winner-card.revealed {
+      background: rgba(255, 215, 0, 0.08);
+      border-color: #ffd700;
+    }
+
+    .winner-card.grand-winner {
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 140, 0, 0.1));
+      border-color: #ffd700;
+      box-shadow: 0 0 30px rgba(255, 215, 0, 0.15);
+    }
+
+    .winner-card-position {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #ffd700;
+      min-width: 40px;
+    }
+
+    .winner-card-name {
+      font-size: 1.1rem;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .winner-card-detail {
+      font-size: 0.8rem;
+      color: #8888aa;
+    }
+
+    .winner-card .unrevealed {
+      color: #3a3f6a;
+      font-style: italic;
+    }
+
+    /* Results */
+    .results-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .trophy {
+      font-size: 4rem;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Confetti */
+    .confetti-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1000;
+      overflow: hidden;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      top: -20px;
+      width: 10px;
+      height: 10px;
+      animation: confettiFall linear forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+
+    /* Error */
+    .error-msg {
+      background: rgba(255, 80, 80, 0.1);
+      border: 1px solid rgba(255, 80, 80, 0.3);
+      color: #ff6b6b;
+      padding: 1rem;
+      border-radius: 8px;
+      text-align: center;
+      margin-top: 1rem;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #8888aa;
+      text-decoration: none;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .back-link:hover { color: #ffd700; }
+
+    .collapsed-row { display: none; }
+    .expanded .collapsed-row { display: table-row; }
+
+    .show-more-toggle {
+      display: block;
+      text-align: center;
+      color: #8888aa;
+      font-size: 0.9rem;
+      cursor: pointer;
+      padding: 0.5rem 0;
+      margin-bottom: 1.5rem;
+    }
+    .show-more-toggle:hover { color: #ffd700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Kahoot Raffle Lottery</h1>
+    <p class="subtitle">NBA Draft Lottery-style raffle from Kahoot scores</p>
+
+    <!-- Upload Section -->
+    <section id="upload-section" class="active">
+      <div class="drop-zone" id="drop-zone">
+        <span class="drop-zone-icon">&#127922;</span>
+        <p class="drop-zone-text">Drag & Drop your Kahoot export file here</p>
+        <p class="drop-zone-hint">Supports .xlsx and .csv files</p>
+        <input type="file" class="file-input" id="file-input" accept=".xlsx,.csv,.xls">
+      </div>
+      <div id="upload-error"></div>
+    </section>
+
+    <!-- Players Section -->
+    <section id="players-section">
+      <a class="back-link" onclick="showSection('upload-section')">&larr; Upload different file</a>
+      <div class="game-title" id="game-title"></div>
+      <table class="players-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Player</th>
+            <th>Lottery Odds</th>
+          </tr>
+        </thead>
+        <tbody id="players-tbody"></tbody>
+      </table>
+      <div class="controls">
+        <div class="control-group">
+          <label for="num-winners">Winners to draw:</label>
+          <input type="number" id="num-winners" min="1" value="1">
+        </div>
+      </div>
+      <div class="btn-center">
+        <button class="btn btn-primary" onclick="startDraw()">Start Lottery Draw</button>
+      </div>
+    </section>
+
+    <!-- Draw Section -->
+    <section id="draw-section">
+      <div class="draw-stage">
+        <div class="draw-position-label" id="draw-position-label">Drawing...</div>
+        <div class="draw-spinner-container">
+          <div class="draw-spinner-name" id="draw-spinner-name">&nbsp;</div>
+        </div>
+        <div class="winner-cards" id="winner-cards"></div>
+      </div>
+    </section>
+
+    <!-- Results Section -->
+    <section id="results-section">
+      <div class="results-header">
+        <span class="trophy">&#127942;</span>
+        <h1>Raffle Results</h1>
+      </div>
+      <div class="winner-cards" id="results-cards"></div>
+      <br>
+      <div class="btn-center">
+        <button class="btn btn-primary" onclick="startDraw()">Redraw</button>
+        <button class="btn btn-secondary" onclick="showSection('players-section')">Back to Players</button>
+        <button class="btn btn-secondary" onclick="showSection('upload-section')">New File</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="confetti-container" id="confetti-container"></div>
+
+  <script>
+    let players = [];
+    let gameTitle = '';
+
+    // ---- Section Management ----
+    function showSection(id) {
+      document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    // ---- File Upload ----
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', e => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const reader = new FileReader();
+      document.getElementById('upload-error').innerHTML = '';
+
+      if (ext === 'csv') {
+        reader.onload = e => {
+          try {
+            parseCsv(e.target.result);
+            displayPlayers();
+          } catch (err) {
+            showError(err.message);
+          }
+        };
+        reader.readAsText(file);
+      } else {
+        reader.onload = e => {
+          try {
+            parseXlsx(new Uint8Array(e.target.result));
+            displayPlayers();
+          } catch (err) {
+            showError(err.message);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    function showError(msg) {
+      document.getElementById('upload-error').innerHTML =
+        `<div class="error-msg">${msg}</div>`;
+    }
+
+    // ---- Parsing ----
+    function parseXlsx(data) {
+      const wb = XLSX.read(data, { type: 'array' });
+
+      // Try Final Scores sheet first
+      let ws = wb.Sheets['Final Scores'];
+      let sheetName = 'Final Scores';
+      if (!ws) {
+        // Try Kahoot Summary
+        ws = wb.Sheets['Kahoot! Summary'];
+        sheetName = 'Kahoot! Summary';
+      }
+      if (!ws) {
+        // Fall back to first sheet
+        sheetName = wb.SheetNames[0];
+        ws = wb.Sheets[sheetName];
+      }
+
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+      // Get game title from first row
+      gameTitle = rows[0] ? String(rows[0][0] || '') : '';
+
+      extractPlayers(rows);
+    }
+
+    function parseCsv(text) {
+      const rows = text.trim().split('\n').map(row => {
+        const result = [];
+        let current = '';
+        let inQuotes = false;
+        for (const ch of row) {
+          if (ch === '"') { inQuotes = !inQuotes; }
+          else if (ch === ',' && !inQuotes) { result.push(current.trim()); current = ''; }
+          else { current += ch; }
+        }
+        result.push(current.trim());
+        return result;
+      });
+
+      gameTitle = rows[0] ? String(rows[0][0] || 'Kahoot Raffle') : 'Kahoot Raffle';
+      extractPlayers(rows);
+    }
+
+    function extractPlayers(rows) {
+      // Find the header row with Rank, Player, and score columns
+      let headerIdx = -1;
+      let rankCol = -1, playerCol = -1, scoreCol = -1;
+
+      for (let i = 0; i < Math.min(rows.length, 10); i++) {
+        const row = (rows[i] || []).map(c => String(c || '').toLowerCase());
+        for (let j = 0; j < row.length; j++) {
+          if (row[j] === 'rank') rankCol = j;
+          if (row[j] === 'player') playerCol = j;
+          if (row[j].includes('total score')) scoreCol = j;
+        }
+        if (rankCol >= 0 && playerCol >= 0 && scoreCol >= 0) {
+          headerIdx = i;
+          break;
+        }
+        // Reset if not found in this row
+        rankCol = -1; playerCol = -1; scoreCol = -1;
+      }
+
+      if (headerIdx < 0) {
+        throw new Error('Could not find Final Scores data. Make sure your file contains columns: Rank, Player, and Total Score.');
+      }
+
+      players = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row[rankCol] == null || row[rankCol] === '') continue;
+        const rank = parseInt(row[rankCol]);
+        if (isNaN(rank)) continue;
+        players.push({
+          rank,
+          name: String(row[playerCol] || 'Unknown'),
+          score: parseInt(row[scoreCol]) || 0
+        });
+      }
+
+      if (players.length < 2) {
+        throw new Error('Need at least 2 players to run a raffle. Found ' + players.length + '.');
+      }
+
+      players.sort((a, b) => a.rank - b.rank);
+    }
+
+    // ---- Odds Calculation (NBA Lottery Style) ----
+    function calculateOdds(playerList) {
+      const n = playerList.length;
+      // Use power law: weight = (N + 1 - position)^1.5
+      // Position 1 (best) gets highest weight
+      const weights = playerList.map((_, i) => Math.pow(n - i, 6));
+      const total = weights.reduce((a, b) => a + b, 0);
+      return weights.map(w => w / total);
+    }
+
+    function formatPct(p) {
+      if (p >= 0.1) return (p * 100).toFixed(1) + '%';
+      if (p >= 0.01) return (p * 100).toFixed(2) + '%';
+      return (p * 100).toFixed(3) + '%';
+    }
+
+    // ---- Display Players ----
+    function displayPlayers() {
+      document.getElementById('game-title').textContent = gameTitle || 'Kahoot Raffle';
+      const odds = calculateOdds(players);
+      const maxOdds = Math.max(...odds);
+
+      const tbody = document.getElementById('players-tbody');
+      tbody.innerHTML = '';
+
+      players.forEach((p, i) => {
+        const tr = document.createElement('tr');
+        if (i >= 10) tr.classList.add('collapsed-row');
+        const rankClass = p.rank <= 3 ? `rank-${p.rank}` : 'rank-other';
+        tr.innerHTML = `
+          <td><span class="rank-badge ${rankClass}">${p.rank}</span></td>
+          <td>${escapeHtml(p.name)}</td>
+          <td>
+            <div class="odds-bar">
+              <div class="odds-bar-fill" style="width: ${(odds[i] / maxOdds) * 120}px"></div>
+              <span class="odds-pct">${formatPct(odds[i])}</span>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Show/hide toggle if more than 10 players
+      let toggle = document.getElementById('show-more-toggle');
+      if (!toggle) {
+        toggle = document.createElement('a');
+        toggle.id = 'show-more-toggle';
+        toggle.className = 'show-more-toggle';
+        document.querySelector('.players-table').after(toggle);
+      }
+      if (players.length > 10) {
+        toggle.textContent = `Show all ${players.length} players`;
+        toggle.style.display = 'block';
+        toggle.onclick = () => {
+          const expanded = tbody.classList.toggle('expanded');
+          toggle.textContent = expanded
+            ? 'Show top 10 only'
+            : `Show all ${players.length} players`;
+        };
+        tbody.classList.remove('expanded');
+      } else {
+        toggle.style.display = 'none';
+      }
+
+      const numInput = document.getElementById('num-winners');
+      numInput.max = players.length - 1;
+      if (parseInt(numInput.value) > players.length - 1) {
+        numInput.value = Math.min(parseInt(numInput.value), players.length - 1);
+      }
+
+      showSection('players-section');
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ---- Weighted Random Selection ----
+    function weightedPick(playerList, odds) {
+      const r = Math.random();
+      let cumulative = 0;
+      for (let i = 0; i < playerList.length; i++) {
+        cumulative += odds[i];
+        if (r <= cumulative) return i;
+      }
+      return playerList.length - 1;
+    }
+
+    // ---- Lottery Draw ----
+    async function startDraw() {
+      const numWinners = Math.min(
+        parseInt(document.getElementById('num-winners').value) || 1,
+        players.length - 1
+      );
+
+      showSection('draw-section');
+
+      // Pre-select all winners
+      const remaining = [...players];
+      const winners = [];
+      const winnerOdds = [];
+
+      for (let i = 0; i < numWinners; i++) {
+        const odds = calculateOdds(remaining);
+        const idx = weightedPick(remaining, odds);
+        winners.push(remaining[idx]);
+        winnerOdds.push(odds[idx]);
+        remaining.splice(idx, 1);
+      }
+
+      // Build winner cards (unrevealed)
+      const cardsContainer = document.getElementById('winner-cards');
+      cardsContainer.innerHTML = '';
+      for (let i = 0; i < numWinners; i++) {
+        const card = document.createElement('div');
+        card.className = 'winner-card';
+        card.id = `winner-card-${i}`;
+        card.innerHTML = `
+          <div class="winner-card-position">#${i + 1}</div>
+          <div class="winner-card-name unrevealed">???</div>
+          <div class="winner-card-detail"></div>
+        `;
+        cardsContainer.appendChild(card);
+      }
+
+      // Reveal from last to first (build suspense for #1)
+      for (let i = numWinners - 1; i >= 0; i--) {
+        await revealWinner(i, winners[i], winnerOdds[i], remaining, numWinners);
+      }
+
+      // Show results
+      await sleep(1000);
+      showResults(winners, winnerOdds);
+    }
+
+    async function revealWinner(position, winner, odds, allPlayers, total) {
+      const label = document.getElementById('draw-position-label');
+      const spinner = document.getElementById('draw-spinner-name');
+
+      label.textContent = total > 1
+        ? `Revealing Winner #${position + 1} of ${total}`
+        : 'Drawing the Winner';
+
+      spinner.classList.remove('revealed');
+
+      // Build name pool for spinning
+      const namePool = players.map(p => p.name);
+
+      // Spinning animation: start fast, slow down
+      const baseCycles = 20;
+      const extraCycles = (total - position) * 5; // More suspense for top positions
+      const totalCycles = baseCycles + extraCycles;
+
+      for (let c = 0; c < totalCycles; c++) {
+        const progress = c / totalCycles;
+        // Ease-in delay curve
+        const delay = 40 + Math.pow(progress, 3) * 300;
+        spinner.textContent = namePool[Math.floor(Math.random() * namePool.length)];
+        await sleep(delay);
+      }
+
+      // Final slow reveal: show 3 random names slowly, then the winner
+      for (let c = 0; c < 3; c++) {
+        spinner.textContent = namePool[Math.floor(Math.random() * namePool.length)];
+        await sleep(400);
+      }
+
+      // Reveal winner
+      spinner.textContent = winner.name;
+      spinner.classList.add('revealed');
+
+      // Update card
+      const card = document.getElementById(`winner-card-${position}`);
+      card.classList.add(position === 0 ? 'grand-winner' : 'revealed');
+      card.querySelector('.winner-card-name').classList.remove('unrevealed');
+      card.querySelector('.winner-card-name').textContent = winner.name;
+      card.querySelector('.winner-card-detail').textContent =
+        `Rank ${winner.rank} | Odds: ${formatPct(odds)}`;
+
+      // Scroll card into view
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      // Confetti for grand winner
+      if (position === 0) {
+        launchConfetti();
+      }
+
+      await sleep(position === 0 ? 2500 : 1800);
+    }
+
+    function showResults(winners, winnerOdds) {
+      const container = document.getElementById('results-cards');
+      container.innerHTML = '';
+
+      winners.forEach((w, i) => {
+        const card = document.createElement('div');
+        card.className = `winner-card ${i === 0 ? 'grand-winner' : 'revealed'}`;
+        card.innerHTML = `
+          <div class="winner-card-position">#${i + 1}</div>
+          <div class="winner-card-name">${escapeHtml(w.name)}</div>
+          <div class="winner-card-detail">Rank ${w.rank} | Odds: ${formatPct(winnerOdds[i])}</div>
+        `;
+        container.appendChild(card);
+      });
+
+      showSection('results-section');
+    }
+
+    // ---- Confetti ----
+    function launchConfetti() {
+      const container = document.getElementById('confetti-container');
+      container.innerHTML = '';
+      const colors = ['#ffd700', '#ff6b6b', '#4ecdc4', '#45b7d1', '#ff8c00', '#a855f7'];
+
+      for (let i = 0; i < 80; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + '%';
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = (Math.random() * 2 + 2) + 's';
+        piece.style.animationDelay = Math.random() * 1.5 + 's';
+        piece.style.width = (Math.random() * 8 + 5) + 'px';
+        piece.style.height = (Math.random() * 8 + 5) + 'px';
+        piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        container.appendChild(piece);
+      }
+
+      setTimeout(() => { container.innerHTML = ''; }, 5000);
+    }
+
+    // ---- Utility ----
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+  </script>
+</body>
+</html>
